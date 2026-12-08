@@ -14,6 +14,7 @@ des onglets par catégorie, une liste de logiciels avec un bouton vert **Ouvrir*
 - **Recherche** (`Ctrl/Cmd + F`) dans toutes les catégories ; `Entrée` ouvre le résultat s'il est unique.
 - **Importer / exporter** la liste (fichier `.json`) pour la sauvegarder ou la copier sur un autre PC.
 - **Rechercher les mises à jour** via les releases GitHub du dépôt.
+- **Icônes automatiques** : celle du logiciel (Windows et Mac), ou la favicon du site pour un lien web (récupérée une fois via le service de favicons de Google, puis gardée sur le disque).
 - Thème clair ou sombre automatique.
 
 La liste est enregistrée dans le dossier de données de l'appli (`launcher.json`).

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, nativeTheme, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -118,6 +118,7 @@ function resolveTarget(target) {
   dirs.push(...(process.env.PATH || '').split(path.delimiter).filter(Boolean));
   if (isMac) {
     dirs.push('/Applications', '/System/Applications', '/System/Applications/Utilities',
+      '/System/Cryptexes/App/System/Applications',
       '/Applications/Utilities', path.join(os.homedir(), 'Applications'));
   }
   const exts = isWin
@@ -184,17 +185,106 @@ async function launchApp(id) {
   return spawnDetached(resolved, args, false);
 }
 
+const ICON_PX = 64;
+const iconFails = new Map(); // site -> heure avant laquelle on ne réessaie pas (hors ligne, etc.)
+
+const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+
+// Réduit les très grandes icônes (un .icns fait 1024 px) pour garder des données légères
+function fit(img) {
+  const { width } = img.getSize();
+  return width <= ICON_PX * 2 ? img : img.resize({ width: ICON_PX * 2, quality: 'best' });
+}
+
+// Une vignette dont le coin est opaque a perdu sa transparence (fond noir ou blanc) : on ne l'utilise pas
+const cornerTransparent = (img) => { const b = img.toBitmap(); return b.length >= 4 && b[3] === 0; };
+
+// Mac : l'icône haute définition est dans le paquet .app (Contents/Resources/*.icns)
+function macBundleIcon(appPath) {
+  try {
+    const dir = path.join(appPath, 'Contents', 'Resources');
+    let name = 'AppIcon.icns';
+    try {
+      const plist = fs.readFileSync(path.join(appPath, 'Contents', 'Info.plist'), 'utf8');
+      const m = /<key>CFBundleIconFile<\/key>\s*<string>([^<]+)<\/string>/.exec(plist);
+      if (m) name = /\.icns$/i.test(m[1]) ? m[1] : m[1] + '.icns';
+    } catch { /* Info.plist binaire : on essaie AppIcon.icns */ }
+    const img = nativeImage.createFromPath(path.join(dir, name));
+    return img.isEmpty() ? null : img;
+  } catch { return null; }
+}
+
+async function localIcon(resolved) {
+  const tries = [];
+  if (isMac && resolved.endsWith('.app')) tries.push(async () => macBundleIcon(resolved));
+  if (isWin && typeof nativeImage.createThumbnailFromPath === 'function') {
+    // Windows : icône 64 px (plus nette que les 32 px de getFileIcon), seulement si elle est transparente
+    tries.push(async () => {
+      const t = await withTimeout(nativeImage.createThumbnailFromPath(resolved, { width: ICON_PX, height: ICON_PX }), 3000);
+      return t && !t.isEmpty() && cornerTransparent(t) ? t : null;
+    });
+  }
+  tries.push(() => app.getFileIcon(resolved, { size: 'large' }));
+  for (const t of tries) {
+    try {
+      const img = await t();
+      if (img && !img.isEmpty()) return fit(img).toDataURL();
+    } catch { /* on passe à la méthode suivante */ }
+  }
+  return null;
+}
+
+// Sites web : favicon récupérée une fois, puis gardée sur le disque (fonctionne ensuite hors ligne)
+async function webIcon(target) {
+  let u;
+  try { u = new URL(target); } catch { return null; }
+  const key = u.host;
+  if (iconCache.has('web:' + key)) return iconCache.get('web:' + key);
+  const file = path.join(app.getPath('userData'), 'icons', crypto.createHash('sha1').update(key).digest('hex') + '.png');
+  try {
+    const cached = nativeImage.createFromPath(file);
+    if (!cached.isEmpty()) {
+      const url = cached.toDataURL();
+      iconCache.set('web:' + key, url);
+      return url;
+    }
+  } catch { /* pas encore en cache */ }
+  if ((iconFails.get(key) || 0) > Date.now()) return null;
+
+  const sources = [
+    `https://www.google.com/s2/favicons?domain=${encodeURIComponent(u.hostname)}&sz=64`,
+    `${u.protocol}//${u.host}/favicon.ico`,
+  ];
+  for (const src of sources) {
+    try {
+      const res = await fetch(src, { signal: AbortSignal.timeout(4000) });
+      if (!res.ok) continue;
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length < 50 || buf.length > 300000) continue;
+      const img = nativeImage.createFromBuffer(buf);
+      if (img.isEmpty()) continue;
+      const small = fit(img);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, small.toPNG());
+      const url = small.toDataURL();
+      iconCache.set('web:' + key, url);
+      return url;
+    } catch { /* source suivante */ }
+  }
+  iconFails.set(key, Date.now() + 60000);
+  return null;
+}
+
 async function iconFor(target) {
-  if (typeof target !== 'string' || urlScheme(target)) return null;
+  if (typeof target !== 'string') return null;
+  const scheme = urlScheme(target);
+  if (scheme === 'http:' || scheme === 'https:') return webIcon(target);
+  if (scheme) return null;
   const resolved = resolveTarget(target);
   if (!resolved) return null;
   if (iconCache.has(resolved)) return iconCache.get(resolved);
-  let url = null;
-  try {
-    const img = await app.getFileIcon(resolved, { size: 'large' });
-    if (!img.isEmpty()) url = img.toDataURL();
-  } catch { /* icône indisponible : l'interface affiche une pastille */ }
-  iconCache.set(resolved, url);
+  const url = await localIcon(resolved);
+  if (url) iconCache.set(resolved, url);
   return url;
 }
 

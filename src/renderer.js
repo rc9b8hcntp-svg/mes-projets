@@ -65,7 +65,11 @@
   }
 
   function loadIcon(target) {
-    if (!iconPromises.has(target)) iconPromises.set(target, api.getIcon(target).catch(() => null));
+    if (!iconPromises.has(target)) {
+      const p = api.getIcon(target).catch(() => null);
+      iconPromises.set(target, p);
+      p.then((url) => { if (!url) iconPromises.delete(target); }); // un échec (hors ligne…) sera retenté
+    }
     return iconPromises.get(target);
   }
 
@@ -115,7 +119,7 @@
   function entry(a) {
     const row = el('div', 'entry');
 
-    const ico = el('div', 'ico', a.name.charAt(0).toUpperCase());
+    const ico = el('div', 'ico', /^ms-settings:/i.test(a.target) ? '⚙' : a.name.charAt(0).toUpperCase());
     ico.style.background = `hsl(${hue(a.name)} 55% 45%)`;
     loadIcon(a.target).then((url) => {
       if (!url || !ico.isConnected) return;
