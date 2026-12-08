@@ -4,7 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const { defaultState } = require('./defaults');
 
 const REPO = 'rc9b8hcntp-svg/applauncher';
@@ -196,9 +196,6 @@ function fit(img) {
   return width <= ICON_PX * 2 ? img : img.resize({ width: ICON_PX * 2, quality: 'best' });
 }
 
-// Une vignette dont le coin est opaque a perdu sa transparence (fond noir ou blanc) : on ne l'utilise pas
-const cornerTransparent = (img) => { const b = img.toBitmap(); return b.length >= 4 && b[3] === 0; };
-
 // Mac : l'icône haute définition est dans le paquet .app (Contents/Resources/*.icns)
 function macBundleIcon(appPath) {
   try {
@@ -214,16 +211,64 @@ function macBundleIcon(appPath) {
   } catch { return null; }
 }
 
+// Windows : Electron renvoie parfois l'icône générique « fenêtre » pour un .exe.
+// On lit donc la vraie icône avec PowerShell (System.Drawing), 3 à la fois, puis on la garde sur le disque.
+const psQueue = [];
+let psRunning = 0;
+function psNext() {
+  while (psRunning < 3 && psQueue.length) { psRunning++; psQueue.shift()(); }
+}
+function psRun(task) {
+  return new Promise((resolve) => {
+    psQueue.push(() => task().then(resolve, () => resolve(null)).finally(() => { psRunning--; psNext(); }));
+    psNext();
+  });
+}
+
+const PS_SCRIPT = [
+  'Add-Type -AssemblyName System.Drawing',
+  '$i = [System.Drawing.Icon]::ExtractAssociatedIcon($env:AL_ICON_PATH)',
+  'if (-not $i) { exit 1 }',
+  '$m = New-Object System.IO.MemoryStream',
+  '$i.ToBitmap().Save($m, [System.Drawing.Imaging.ImageFormat]::Png)',
+  '[Console]::Out.Write([Convert]::ToBase64String($m.ToArray()))',
+].join('; ');
+
+function winExeIcon(file) {
+  return psRun(() => new Promise((resolve) => {
+    const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    execFile(exists(ps) ? ps : 'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(PS_SCRIPT, 'utf16le').toString('base64')],
+      { env: { ...process.env, AL_ICON_PATH: file }, windowsHide: true, timeout: 10000, maxBuffer: 5 * 1024 * 1024 },
+      (err, stdout) => {
+        if (err || !stdout) return resolve(null);
+        try {
+          const img = nativeImage.createFromBuffer(Buffer.from(String(stdout).trim(), 'base64'));
+          resolve(img.isEmpty() ? null : img);
+        } catch { resolve(null); }
+      });
+  }));
+}
+
+async function winCachedIcon(resolved) {
+  let st;
+  try { st = fs.statSync(resolved); } catch { return null; }
+  if (st.isDirectory()) return null; // les dossiers : l'icône d'Electron est la bonne
+  const file = path.join(app.getPath('userData'), 'icons',
+    'win-' + crypto.createHash('sha1').update(resolved + '|' + st.mtimeMs).digest('hex') + '.png');
+  const cached = nativeImage.createFromPath(file);
+  if (!cached.isEmpty()) return cached;
+  const img = await winExeIcon(resolved);
+  if (img) {
+    try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, img.toPNG()); } catch { /* sans gravité */ }
+  }
+  return img;
+}
+
 async function localIcon(resolved) {
   const tries = [];
   if (isMac && resolved.endsWith('.app')) tries.push(async () => macBundleIcon(resolved));
-  if (isWin && typeof nativeImage.createThumbnailFromPath === 'function') {
-    // Windows : icône 64 px (plus nette que les 32 px de getFileIcon), seulement si elle est transparente
-    tries.push(async () => {
-      const t = await withTimeout(nativeImage.createThumbnailFromPath(resolved, { width: ICON_PX, height: ICON_PX }), 3000);
-      return t && !t.isEmpty() && cornerTransparent(t) ? t : null;
-    });
-  }
+  if (isWin) tries.push(() => winCachedIcon(resolved));
   tries.push(() => app.getFileIcon(resolved, { size: 'large' }));
   for (const t of tries) {
     try {
