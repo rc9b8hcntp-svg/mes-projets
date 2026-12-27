@@ -42,3 +42,13 @@ test('géométrie, versions, météo, réglages', () => {
   const n = l.normalizeSettings({ edge: 'haut', widgets: { music: false }, pins: 'x' });
   assert.deepStrictEqual([n.edge, n.widgets.music, n.widgets.weather, n.pins], ['bottom', false, true, null]);
 });
+
+test('estimation du temps de compilation', () => {
+  const c = require('../scripts/compiler');
+  assert.strictEqual(c.fmt(45), '45 s');
+  assert.strictEqual(c.fmt(119.6), '2 min 00 s');
+  assert.strictEqual(c.median([90, 200, 100]), 100);
+  assert.strictEqual(c.median([90, 110]), 100);
+  assert.match(c.progressLine(30, 120), /25 % .*reste environ 1 min 30 s/);
+  assert.match(c.progressLine(130, 120), /plus long que prévu/);
+});
