@@ -5,6 +5,11 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à publier (ex. 0.2.0). Vide = compiler sans publier."
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -18,6 +23,31 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Numéro de version
+        id: version
+        shell: bash
+        env:
+          SAISIE: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="$SAISIE"
+          if [ -z "$v" ] && [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="$GITHUB_REF_NAME"; fi
+          v="${v// /}"
+          v="${v#[vV]}"
+          if [ -z "$v" ]; then
+            echo "Pas de version : compilation sans publication."
+            exit 0
+          fi
+          if ! [[ "$v" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Version « $v » invalide. Écris trois nombres, par exemple 0.2.0"
+            exit 1
+          fi
+          if [ -n "$SAISIE" ] && [ -n "$(gh release view "v$v" --json assets -q '.assets[].name' 2>/dev/null)" ]; then
+            echo "::error::La version $v est déjà publiée. Choisis un numéro plus grand."
+            exit 1
+          fi
+          npm version "$v" --no-git-tag-version --allow-same-version
+          echo "numero=$v" >> "$GITHUB_OUTPUT"
       - run: npm ci
       - run: npm test
       - name: Test des appels Windows
@@ -40,14 +70,15 @@ jobs:
             dist/*.exe
             dist/*.msi
       - name: Publier la version
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.version.outputs.numero != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.numero }}
         shell: bash
         # La version peut déjà exister (créée depuis le site GitHub) : on y ajoute alors les installeurs.
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/*.exe dist/*.msi --clobber
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.exe dist/*.msi --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/*.exe dist/*.msi --generate-notes
+            gh release create "$TAG" dist/*.exe dist/*.msi --target "$GITHUB_SHA" --title "$TAG" --generate-notes
           fi
