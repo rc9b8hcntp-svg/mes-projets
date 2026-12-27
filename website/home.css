@@ -125,11 +125,14 @@ button[data-mood][aria-pressed=true]::before { outline:1.5px solid white }
 body:has(dialog[open]) { overflow:hidden }
 .download { display:grid;grid-template-columns:1fr 1fr;gap:8%;align-items:start }
 .download>div>p { margin-top:20px;max-width:32em }
-.packages { margin:0 }
-.packages div { padding:22px 0;border-bottom:1px solid var(--line) }
-.packages dt { font-weight:750 }
-.packages dd { margin:6px 0 0;color:var(--quiet);font-size:15px;overflow-wrap:anywhere }
-.packages a { color:var(--ink);text-decoration:underline }
+.packages { display:grid;gap:16px }
+.package { display:grid;gap:12px;justify-items:start;padding:24px;border:1px solid var(--line);border-radius:20px }
+.package h3 { margin:0;font-size:18px }
+.package p { margin:0;color:var(--quiet);font-size:15px }
+.package .button { justify-self:stretch }
+.download .more { display:flex;flex-wrap:wrap;gap:20px }
+.download>div>p a:not(.text-link) { color:var(--ink);text-decoration:underline }
+.sr { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap }
 .support { padding-block:48px;border-top:1px solid var(--line) }
 .support p { font-size:15px;margin-top:8px }
 .support>div:last-child { display:flex;gap:26px }
