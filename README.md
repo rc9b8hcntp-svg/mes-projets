@@ -19,7 +19,7 @@ Projet libre et indépendant, inspiré des fonctions de [Solryn](https://solryn.
 Onglet **Actions** du dépôt → dernière « Compilation Windows » réussie → télécharger `opensolryn-windows` (`.exe` ou `.msi`).
 L'installeur n'est pas signé : Windows SmartScreen affiche un avertissement (« Informations complémentaires » → « Exécuter quand même »).
 
-Pour publier une version : `git tag v0.1.0 && git push origin v0.1.0`.
+Pour publier une version : page **Releases** → **Draft a new release** → étiquette `v0.1.0` → **Publish release**. Les installeurs y sont ajoutés quand la compilation se termine.
 
 ## En cas de problème
 
