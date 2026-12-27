@@ -1,5 +1,11 @@
 # Safety net: if opensolryn stops for any reason (even a crash), bring the Windows taskbar back.
-param([int]$ParentPid, [int]$State = 0, [string]$StateFile = '')
+param([int]$ParentPid, [int]$State = 0, [string]$StateFile = '', [switch]$Spawn)
+# Node kills its direct children when it dies, but not its grandchildren: relaunch ourselves once.
+if ($Spawn) {
+  Start-Process powershell.exe -WindowStyle Hidden -ArgumentList ("-NoProfile -NonInteractive -ExecutionPolicy Bypass " +
+    "-File `"$PSCommandPath`" -ParentPid $ParentPid -State $State -StateFile `"$StateFile`"")
+  exit
+}
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;

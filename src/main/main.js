@@ -105,8 +105,8 @@ function hideTaskbar() {
   if (!guarded) {
     guarded = true;
     spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(SCRIPTS, 'guard.ps1'),
-      '-ParentPid', String(process.pid), '-State', String(saved.state), '-StateFile', stateFile()],
-      { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      '-Spawn', '-ParentPid', String(process.pid), '-State', String(saved.state), '-StateFile', stateFile()],
+      { stdio: 'ignore', windowsHide: true }).unref();
   }
   win32.taskbarHide();
 }
