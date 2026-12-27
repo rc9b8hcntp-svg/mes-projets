@@ -10,7 +10,8 @@ Projet libre et indépendant, inspiré des fonctions de [Solryn](https://solryn.
 - **Verre** : 11 matières. Le fond d'écran est réfracté derrière la barre et les widgets.
 - **Musique** : pochette, titre et commandes du lecteur en cours (Spotify, navigateur…), animation au rythme du son du PC (aucun micro).
 - **Widgets** : musique, météo (Open-Meteo), calendrier avec notes.
-- **Lanceur** : recherche dans les applications du menu Démarrer (`Ctrl+Alt+Espace`).
+- **Lanceur** : recherche dans les applications du menu Démarrer, Microsoft Store compris (`Ctrl+Alt+Espace`).
+- **Icônes** : celles de tes applications et de la Corbeille, demandées à Windows.
 - **Mises à jour** : vérification dans les réglages, avec les notes de version.
 
 ## Installer
@@ -31,7 +32,6 @@ Pour publier une version : `git tag v0.1.0 && git push origin v0.1.0`.
 - Les icônes de notification des autres applications ne sont pas affichées (le bouton son ouvre les réglages rapides de Windows).
 - Écran principal uniquement.
 - Le verre reflète le fond d'écran, pas les fenêtres situées derrière.
-- Les applications du Microsoft Store n'apparaissent pas dans le lanceur (utiliser le bouton « Menu Démarrer »).
 
 ## Développer
 

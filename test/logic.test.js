@@ -22,6 +22,14 @@ test('applis épinglées + fenêtres ouvertes', () => {
     [['Explorateur', 1, true], ['Code', 2, false], ['Sans chemin', 1, false]]);
 });
 
+test('applications du Store reconnues par leur titre', () => {
+  const host = 'C:\\Windows\\System32\\ApplicationFrameHost.exe';
+  const store = [{ name: 'Calculatrice', path: 'shell:AppsFolder\\calc!App' }];
+  const [a, b] = l.identifyStoreWindows([{ hwnd: 1, title: 'Calculatrice', exe: host }, { hwnd: 2, title: 'Autre', exe: host }], store);
+  assert.deepStrictEqual([a.exe, a.appName, b.exe], [store[0].path, 'Calculatrice', host]);
+  assert.strictEqual(l.buildDock([], [a])[0].name, 'Calculatrice');
+});
+
 test('géométrie, versions, météo, réglages', () => {
   const s = { left: 0, top: 0, right: 1920, bottom: 1080 };
   assert.deepStrictEqual(l.edgeRect('bottom', s, 72), { ...s, top: 1008 });

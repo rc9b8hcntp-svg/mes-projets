@@ -31,5 +31,17 @@ const ps = (script, ...args) => execFileSync('powershell.exe',
   console.log('média :', media);
   assert.strictEqual(typeof media.active, 'boolean');
   ps('guard.ps1', '-ParentPid', '999999'); // compile le code de restauration
+  const icons = require('../src/main/icons');
+  const store = await icons.storeApps();
+  console.log('applis du Store :', store.length, store.slice(0, 3).map((a) => a.name));
+  const targets = ['C:\\Windows\\explorer.exe', 'C:\\Windows\\System32\\notepad.exe', 'shell:RecycleBinFolder',
+    ...store.slice(0, 1).map((a) => a.path)];
+  for (const target of targets) {
+    const url = await icons.shellIcon(target);
+    console.log('icône', target, url ? url.length : 'ABSENTE');
+    assert.ok(url, 'icône manquante : ' + target);
+    console.log('PNG64', targets.indexOf(target), url.split(',')[1]);
+  }
+  icons.stop();
   console.log('OK');
 })().catch((e) => { console.error(e); process.exit(1); });

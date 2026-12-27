@@ -5,6 +5,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const logic = require('./logic');
 const win32 = require('./win32');
+const shellIcons = require('./icons');
 
 const REPO = 'rc9b8hcntp-svg/opensolryn';
 const UI = path.join(__dirname, '..', 'ui');
@@ -22,7 +23,8 @@ let guarded = false;
 let sentWallpaper = '';
 let weather = { at: 0, city: '', data: null };
 let wallpaper = { key: '', url: null };
-const icons = new Map();
+const icons = new Map(); // chemin -> { url, ready }
+let store = []; // applications du Microsoft Store
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const stateFile = () => path.join(app.getPath('userData'), 'taskbar-state.json');
@@ -131,20 +133,26 @@ function defaultPins() {
 }
 const pins = () => settings.pins || defaultPins();
 
-async function iconFor(file) {
-  if (!file || win32.demo || file.startsWith('shell:')) return null;
-  if (!icons.has(file)) {
-    icons.set(file, app.getFileIcon(file, { size: 'large' }).then((i) => i.toDataURL()).catch(() => null));
+function iconEntry(file) {
+  if (!file || win32.demo) return { url: null, ready: Promise.resolve(null) };
+  let entry = icons.get(file);
+  if (!entry) {
+    entry = { url: null };
+    entry.ready = shellIcons.shellIcon(file)
+      // Secours d'Electron (32 px) pour les fichiers que le shell refuse.
+      .then((url) => url || (file.startsWith('shell:') ? null : app.getFileIcon(file, { size: 'large' }).then((i) => i.toDataURL())))
+      .catch(() => null)
+      .then((url) => (entry.url = url));
+    icons.set(file, entry);
   }
-  return icons.get(file);
+  return entry;
 }
 
 async function dock() {
   const fg = win32.foreground();
   const items = logic.buildDock(pins(), windows);
-  return Promise.all(items.map(async (i) => ({
-    ...i, icon: await iconFor(i.exe || i.path), active: i.windows.some((w) => w.hwnd === fg),
-  })));
+  // Sans attendre : la barre s'affiche tout de suite, les icônes arrivent au rafraîchissement suivant.
+  return items.map((i) => ({ ...i, icon: iconEntry(i.exe || i.path).url, active: i.windows.some((w) => w.hwnd === fg) }));
 }
 
 function launch(file) {
@@ -171,6 +179,19 @@ function startMenuApps() {
   };
   roots.forEach(walk);
   return [...found].map(([name, p]) => ({ name, path: p })).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+
+function allApps() {
+  const found = startMenuApps();
+  const names = new Set(found.map((a) => a.name.toLowerCase()));
+  return found.concat(store.filter((a) => !names.has(a.name.toLowerCase())))
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+
+async function loadApps() {
+  if (win32.demo) return;
+  store = await shellIcons.storeApps();
+  allApps().forEach((a) => iconEntry(a.path)); // préparées à l'avance pour le lanceur
 }
 
 function pinFile(file, name) {
@@ -355,9 +376,9 @@ const allowAudio = () => bar?.webContents.executeJavaScript('window.allowAudio &
 
 async function refresh(force) {
   if (!win32.demo && settings.hideWindowsTaskbar && win32.taskbarVisible()) hideTaskbar();
-  windows = win32.listWindows();
+  windows = logic.identifyStoreWindows(win32.listWindows(), store);
   const items = await dock();
-  const sig = JSON.stringify(items.map((i) => [i.id, i.active, i.windows.map((w) => w.title)]));
+  const sig = JSON.stringify(items.map((i) => [i.id, i.active, Boolean(i.icon), i.windows.map((w) => w.title)]));
   if (force || sig !== lastDock) { lastDock = sig; bar?.webContents.send('dock', items); }
 }
 
@@ -393,14 +414,14 @@ const api = {
   },
   launcher: () => toggleLauncher(),
   openSettings: () => openSettings(),
-  apps: async () => Promise.all(startMenuApps().map(async (a) => ({ ...a, icon: await iconFor(a.path) }))),
+  apps: async () => Promise.all(allApps().map(async (a) => ({ ...a, icon: await iconEntry(a.path).ready }))),
   launchApp(file) {
-    if (!startMenuApps().some((a) => a.path === file)) return;
+    if (!allApps().some((a) => a.path === file)) return;
     launch(file);
     launcher?.close();
   },
   menuLauncher(file) {
-    const found = startMenuApps().find((a) => a.path === file);
+    const found = allApps().find((a) => a.path === file);
     if (found) popup(launcher, [{ label: 'Épingler à la barre', click: () => { pinFile(found.path, found.name); refresh(true); } }]);
   },
   close: (_a, win) => win.close(),
@@ -446,6 +467,7 @@ function start() {
 
   syncWidgets();
   startMedia();
+  loadApps().catch(console.error);
 
   setInterval(() => refresh().catch(console.error), 700);
   setInterval(barVisibility, 200);
@@ -477,6 +499,7 @@ function cleanup() {
     restoreTaskbar();
   } catch (e) { console.error(e); }
   mediaProc?.kill();
+  shellIcons.stop();
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();

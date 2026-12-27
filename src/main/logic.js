@@ -14,6 +14,18 @@ function isTaskWindow(w, ownPid) {
 
 const key = (p) => String(p || '').toLowerCase();
 
+/**
+ * Les applis du Store sont toutes hébergées par ApplicationFrameHost : on les reconnaît à leur titre
+ * pour leur rendre leur nom et leur icône.
+ */
+function identifyStoreWindows(windows, storeApps) {
+  return windows.map((w) => {
+    if (!/[\\/]ApplicationFrameHost\.exe$/i.test(w.exe)) return w;
+    const app = storeApps.find((a) => w.title === a.name || w.title.endsWith(' - ' + a.name) || w.title.endsWith(' \u200e- ' + a.name));
+    return app ? { ...w, exe: app.path, appName: app.name } : w;
+  });
+}
+
 /** Fusionne les applis épinglées et les fenêtres ouvertes. */
 function buildDock(pins, windows) {
   const items = pins.map((p) => ({ id: 'pin:' + key(p.path), name: p.name, path: p.path, exe: p.target || p.path, pinned: true, windows: [] }));
@@ -22,7 +34,7 @@ function buildDock(pins, windows) {
     const k = key(w.exe) || 'hwnd:' + w.hwnd;
     let item = byExe.get(k);
     if (!item) {
-      const name = w.exe ? w.exe.split(/[\\/]/).pop().replace(/\.exe$/i, '') : w.title;
+      const name = w.appName ? w.appName : w.exe ? w.exe.split(/[\\/]/).pop().replace(/\.exe$/i, '') : w.title;
       item = { id: 'run:' + k, name, path: w.exe, exe: w.exe, pinned: false, windows: [] };
       byExe.set(k, item);
       items.push(item);
@@ -93,4 +105,4 @@ function normalizeSettings(raw) {
   return s;
 }
 
-module.exports = { isTaskWindow, buildDock, edgeRect, covers, isNewer, weatherLabel, normalizeSettings, DEFAULTS };
+module.exports = { identifyStoreWindows, isTaskWindow, buildDock, edgeRect, covers, isNewer, weatherLabel, normalizeSettings, DEFAULTS };

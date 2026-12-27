@@ -13,7 +13,7 @@ function renderDock(items) {
     if (item.icon) { icon = document.createElement('img'); icon.src = item.icon; icon.alt = item.name; }
     else {
       icon = document.createElement('span'); icon.className = 'letter';
-      icon.textContent = item.path?.startsWith('shell:') ? '🗑︎' : item.name[0].toUpperCase();
+      icon.textContent = item.path === 'shell:RecycleBinFolder' ? '🗑︎' : item.name[0].toUpperCase();
       icon.style.setProperty('--h', hue(item.name));
     }
     b.append(icon);
