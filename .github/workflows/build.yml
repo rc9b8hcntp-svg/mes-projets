@@ -1,9 +1,6 @@
 name: Compilation Windows
 
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       version:
@@ -41,7 +38,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="$SAISIE"
-          if [ -z "$v" ] && [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="$GITHUB_REF_NAME"; fi
           v="${v// /}"
           v="${v#[vV]}"
           if [ -z "$v" ]; then
