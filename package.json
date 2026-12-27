@@ -21,6 +21,6 @@
     "npmRebuild": false,
     "win": { "icon": "assets/icon.png", "target": ["nsis", "msi"] },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
-    "artifactName": "opensolryn-${version}.${ext}"
+    "artifactName": "opensolryn-${version}-${arch}.${ext}"
   }
 }

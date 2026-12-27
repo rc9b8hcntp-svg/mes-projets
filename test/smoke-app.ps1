@@ -2,7 +2,8 @@
 # to make sure the guard script brings the Windows taskbar back.
 $ErrorActionPreference = 'Stop'
 $env:ELECTRON_ENABLE_LOGGING = '1'
-$app = Start-Process -FilePath 'dist\win-unpacked\opensolryn.exe' -PassThru -RedirectStandardError app.log -RedirectStandardOutput out.log
+$exe = (Get-ChildItem 'dist\*unpacked\opensolryn.exe' | Select-Object -First 1).FullName
+$app = Start-Process -FilePath $exe -PassThru -RedirectStandardError app.log -RedirectStandardOutput out.log
 Start-Sleep -Seconds 30
 try {
   Add-Type -AssemblyName System.Windows.Forms, System.Drawing

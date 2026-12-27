@@ -16,7 +16,7 @@ Projet libre et indépendant, inspiré des fonctions de [Solryn](https://solryn.
 
 ## Installer
 
-Onglet **Actions** du dépôt → dernière « Compilation Windows » réussie → télécharger `opensolryn-windows` (`.exe` ou `.msi`).
+Onglet **Actions** du dépôt → dernière « Compilation Windows » réussie → télécharger `opensolryn-windows-x64` (PC Intel ou AMD) ou `opensolryn-windows-arm64` (PC ARM, par ex. Snapdragon), puis lancer le `.exe` ou le `.msi`.
 L'installeur n'est pas signé : Windows SmartScreen affiche un avertissement (« Informations complémentaires » → « Exécuter quand même »).
 
 Pour publier une version : onglet **Actions** → **Compilation Windows** → **Run workflow** → écrire le numéro (ex. `0.2.0`) → **Run workflow**. La version, ses installeurs et l'étiquette `v0.2.0` sont créés quand la compilation se termine.

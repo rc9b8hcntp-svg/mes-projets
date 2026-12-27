@@ -16,7 +16,17 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: windows-latest
+          - arch: arm64
+            os: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    outputs:
+      numero: ${{ steps.version.outputs.numero }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,28 +63,39 @@ jobs:
       - name: Test des appels Windows
         run: node test/smoke-win.js
       - name: Compiler les installeurs
-        run: npm run dist
+        run: npm run dist -- --${{ matrix.arch }}
       - name: Essai de l'application
         shell: powershell
         run: ./test/smoke-app.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: capture-ecran
+          name: capture-ecran-${{ matrix.arch }}
           path: screenshot.png
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: opensolryn-windows
+          name: opensolryn-windows-${{ matrix.arch }}
           path: |
             dist/*.exe
             dist/*.msi
+
+  # Une seule publication, une fois les deux compilations réussies.
+  publier:
+    needs: build
+    if: needs.build.outputs.numero != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: opensolryn-windows-*
+          path: dist
+          merge-multiple: true
       - name: Publier la version
-        if: steps.version.outputs.numero != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v${{ steps.version.outputs.numero }}
-        shell: bash
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.build.outputs.numero }}
         # La version peut déjà exister (créée depuis le site GitHub) : on y ajoute alors les installeurs.
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
