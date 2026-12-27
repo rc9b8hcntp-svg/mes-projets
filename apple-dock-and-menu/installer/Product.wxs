@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <?ifndef Version?>
+  <?define Version = "1.0.0"?>
+  <?endif?>
+
+  <Package Name="Lumen"
+           Manufacturer="Maxence"
+           Version="$(Version)"
+           UpgradeCode="6B1E2C9A-4D3F-4F7B-9A52-8C0E5D7A1F34"
+           Scope="perMachine"
+           Compressed="yes"
+           Language="1036">
+
+    <SummaryInformation Description="Lumen - un menu système et un Dock façon macOS pour Windows" />
+
+    <Icon Id="AppIcon" SourceFile="..\assets\lumen.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+
+    <MajorUpgrade DowngradeErrorMessage="Une version plus récente de Lumen est déjà installée." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Fichiers -->
+    <!-- ProgramFiles6432Folder : « Program Files » en 64 bits, « Program Files (x86) » en 32 bits -->
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="Lumen">
+        <Component Id="MainExecutable" Guid="*">
+          <File Id="LumenExe" Source="lumen.exe" KeyPath="yes" />
+        </Component>
+
+        <!-- Lancement automatique à l'ouverture de session Windows -->
+        <Component Id="AutoStart" Guid="*">
+          <RegistryValue Root="HKLM"
+                         Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
+                         Name="Lumen"
+                         Type="string"
+                         Value="&quot;[INSTALLFOLDER]lumen.exe&quot;"
+                         KeyPath="yes" />
+        </Component>
+        <!-- Outil du logo de démarrage (HackBGRT, licence MIT), ajouté par le workflow -->
+        <Directory Id="HACKBGRTFOLDER" Name="hackbgrt" />
+      </Directory>
+    </StandardDirectory>
+
+    <ComponentGroup Id="HackBgrt" Directory="HACKBGRTFOLDER">
+      <Files Include="hackbgrt\**" />
+    </ComponentGroup>
+
+    <!-- Raccourci dans le menu Démarrer -->
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="*">
+        <Shortcut Id="StartMenuLink"
+                  Name="Lumen"
+                  Description="Menu système et Dock façon macOS"
+                  Target="[INSTALLFOLDER]lumen.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\Lumen"
+                       Name="StartMenuShortcut"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="Lumen" Level="1">
+      <ComponentRef Id="MainExecutable" />
+      <ComponentRef Id="AutoStart" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentGroupRef Id="HackBgrt" />
+    </Feature>
+
+    <!-- Ferme l'application avant une mise à jour ou une désinstallation
+         (sinon l'exécutable serait verrouillé). Erreurs ignorées. -->
+    <CustomAction Id="StopOld"
+                  Directory="TARGETDIR"
+                  ExeCommand="&quot;[SystemFolder]taskkill.exe&quot; /F /IM menuwin.exe"
+                  Execute="immediate"
+                  Return="ignore" />
+    <CustomAction Id="StopApp"
+                  Directory="TARGETDIR"
+                  ExeCommand="&quot;[SystemFolder]taskkill.exe&quot; /F /IM lumen.exe"
+                  Execute="immediate"
+                  Return="ignore" />
+
+    <!-- Lance l'application à la fin de l'installation. -->
+    <CustomAction Id="StartApp"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[INSTALLFOLDER]lumen.exe&quot;"
+                  Execute="immediate"
+                  Impersonate="yes"
+                  Return="asyncNoWait" />
+
+    <InstallExecuteSequence>
+      <Custom Action="StopOld" Before="InstallValidate" />
+      <Custom Action="StopApp" Before="InstallValidate" />
+      <Custom Action="StartApp" After="InstallFinalize" Condition="NOT REMOVE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>
