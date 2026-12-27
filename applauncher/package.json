@@ -1,0 +1,56 @@
+{
+  "name": "app-launcher",
+  "productName": "App Launcher",
+  "version": "1.0.0",
+  "description": "Un lanceur d'applications simple pour Windows et Mac",
+  "main": "main.js",
+  "author": "Maxence",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "icon": "node build/make-icon.js",
+    "dist": "node build/make-icon.js && electron-builder --win --x64 --ia32 --arm64",
+    "dist:mac": "node build/make-icon.js && electron-builder --mac dmg --x64 --arm64"
+  },
+  "build": {
+    "appId": "fr.maxence.applauncher",
+    "productName": "App Launcher",
+    "copyright": "Maxence",
+    "directories": {
+      "output": "dist"
+    },
+    "afterSign": "build/adhoc-sign.js",
+    "files": [
+      "main.js",
+      "preload.js",
+      "defaults.js",
+      "src/**/*",
+      "build/icon.png"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": "msi"
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "target": "dmg",
+      "category": "public.app-category.utilities"
+    },
+    "dmg": {
+      "artifactName": "AppLauncher-${version}-${arch}.${ext}"
+    },
+    "msi": {
+      "artifactName": "AppLauncher-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "App Launcher",
+      "runAfterFinish": true,
+      "warningsAsErrors": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}
