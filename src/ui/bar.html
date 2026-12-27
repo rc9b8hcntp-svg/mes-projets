@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:"><link rel="stylesheet" href="common.css"><link rel="stylesheet" href="bar.css"></head>
+<body>
+<div id="pill" class="glass">
+  <canvas id="viz"></canvas>
+  <button id="logo" class="tool" title="Applications (Ctrl+Alt+Espace)"><img src="../../assets/icon.png" alt="Applications"></button>
+  <nav id="dock"></nav>
+  <div class="spacer"></div>
+  <div id="player" hidden>
+    <div class="cover" id="cover"></div>
+    <div id="track"><div id="title" class="ellipsis"></div><div id="artist" class="ellipsis muted"></div></div>
+    <button data-key="prev" title="Précédent">⏮︎</button><button data-key="toggle" id="toggle" title="Lecture / pause">▶︎</button><button data-key="next" title="Suivant">⏭︎</button>
+  </div>
+  <button id="weather" class="tool" title="Météo"></button>
+  <button id="quick" class="tool" title="Son, Wi-Fi, batterie">🔊︎</button>
+  <button id="clock" class="tool" title="Notifications"><span id="time"></span><span id="date" class="muted"></span></button>
+  <button id="gear" class="tool" title="Réglages">⚙︎</button>
+</div>
+<script src="glass.js"></script><script src="bar.js"></script>
+</body></html>
