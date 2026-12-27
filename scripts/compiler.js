@@ -5,7 +5,10 @@ const { spawn } = require('node:child_process');
 const STEP = 'Compiler les installeurs';
 const DEFAULT_SECONDS = 120; // tant qu'aucune compilation précédente n'est disponible
 
-const fmt = (s) => (s < 60 ? `${Math.round(s)} s` : `${Math.floor(Math.round(s) / 60)} min ${String(Math.round(s) % 60).padStart(2, '0')} s`);
+const fmt = (seconds) => {
+  const s = Math.round(seconds);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
+};
 
 const median = (values) => {
   const v = [...values].sort((a, b) => a - b), m = Math.floor(v.length / 2);

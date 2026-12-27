@@ -46,6 +46,7 @@ test('géométrie, versions, météo, réglages', () => {
 test('estimation du temps de compilation', () => {
   const c = require('../scripts/compiler');
   assert.strictEqual(c.fmt(45), '45 s');
+  assert.strictEqual(c.fmt(59.9), '1 min 00 s');
   assert.strictEqual(c.fmt(119.6), '2 min 00 s');
   assert.strictEqual(c.median([90, 200, 100]), 100);
   assert.strictEqual(c.median([90, 110]), 100);
