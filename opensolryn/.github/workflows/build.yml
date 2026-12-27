@@ -1,0 +1,104 @@
+name: Compilation Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à publier (ex. 0.2.0). Vide = compiler sans publier."
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  actions: read # durée des compilations précédentes, pour l'estimation
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: windows-latest
+          - arch: arm64
+            os: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    outputs:
+      numero: ${{ steps.version.outputs.numero }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Numéro de version
+        id: version
+        shell: bash
+        env:
+          SAISIE: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="$SAISIE"
+          v="${v// /}"
+          v="${v#[vV]}"
+          if [ -z "$v" ]; then
+            echo "Pas de version : compilation sans publication."
+            exit 0
+          fi
+          if ! [[ "$v" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Version « $v » invalide. Écris trois nombres, par exemple 0.2.0"
+            exit 1
+          fi
+          if [ -n "$SAISIE" ] && [ -n "$(gh release view "v$v" --json assets -q '.assets[].name' 2>/dev/null)" ]; then
+            echo "::error::La version $v est déjà publiée. Choisis un numéro plus grand."
+            exit 1
+          fi
+          npm version "$v" --no-git-tag-version --allow-same-version
+          echo "numero=$v" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm test
+      - name: Test des appels Windows
+        run: node test/smoke-win.js
+      - name: Compiler les installeurs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/compiler.js ${{ matrix.arch }}
+      - name: Essai de l'application
+        shell: powershell
+        run: ./test/smoke-app.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capture-ecran-${{ matrix.arch }}
+          path: screenshot.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opensolryn-windows-${{ matrix.arch }}
+          path: |
+            dist/*.exe
+            dist/*.msi
+
+  # Une seule publication, une fois les deux compilations réussies.
+  publier:
+    needs: build
+    if: needs.build.outputs.numero != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: opensolryn-windows-*
+          path: dist
+          merge-multiple: true
+      - name: Publier la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.build.outputs.numero }}
+        # La version peut déjà exister (créée depuis le site GitHub) : on y ajoute alors les installeurs.
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.exe dist/*.msi --clobber
+          else
+            gh release create "$TAG" dist/*.exe dist/*.msi --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          fi
