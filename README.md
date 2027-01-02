@@ -4,7 +4,7 @@
 
 **Tous mes projets réunis au même endroit**
 
-![Projets](https://img.shields.io/badge/Projets-8-8A2BE2?style=for-the-badge)
+![Projets](https://img.shields.io/badge/Projets-9-8A2BE2?style=for-the-badge)
 
 </div>
 
@@ -27,3 +27,9 @@
 | 🏝️ **[openscape](https://github.com/rc9b8hcntp-svg/openscape)** | Île interactive pour Windows : musique et outils | [![Ouvrir](https://img.shields.io/badge/Ouvrir-→-7C3AED?style=for-the-badge&logo=github)](https://github.com/rc9b8hcntp-svg/openscape) |
 | 🪟 **[opensolryn](https://github.com/rc9b8hcntp-svg/opensolryn)** | Barre des tâches en verre et widgets pour Windows | [![Ouvrir](https://img.shields.io/badge/Ouvrir-→-7C3AED?style=for-the-badge&logo=github)](https://github.com/rc9b8hcntp-svg/opensolryn) |
 | 🚀 **[applauncher](https://github.com/rc9b8hcntp-svg/applauncher)** | Lanceur d'applications | [![Ouvrir](https://img.shields.io/badge/Ouvrir-→-7C3AED?style=for-the-badge&logo=github)](https://github.com/rc9b8hcntp-svg/applauncher) |
+
+## 🎮 Jeu
+
+| Projet | Description | Lien |
+|:--|:--|:-:|
+| 🕹️ **[remote-playARM64](https://github.com/rc9b8hcntp-svg/remote-playARM64)** | Salon Distant : lecture à distance PS4 / PS5 sur Windows ARM64 | [![Ouvrir](https://img.shields.io/badge/Ouvrir-→-DC2626?style=for-the-badge&logo=github)](https://github.com/rc9b8hcntp-svg/remote-playARM64) |
